@@ -23,6 +23,21 @@ float3 sps_bezierDerivative(float3 p0, float3 p1, float3 p2, float3 p3, float t)
 		+ 3 * t * t * (p3 - p2);
 }
 
+float3 sps_dps_normal(float3 plugForward, float3 plugUp, float3 forward, float3 lastUp)
+{
+	// Normal calculation taken from DPS (bezierDerivitive == forwar).
+	// Constant directions replaced with plug forward/up.
+	// SPS allows greater movement behind the plug.
+	// Need to better handle inverting, SPS can overpower even 2x bezierUpness.
+	// Might be good enough for face up spooning.
+	
+	float bezierUpness = dot(forward, plugUp);
+	float3 bezierUp = lerp(plugUp, -plugForward, saturate(1.4 * bezierUpness));
+	float bezierDownness = dot(forward, -plugUp);
+	bezierUp = normalize(lerp(bezierUp, plugForward, saturate(1.4 * bezierDownness)));
+	return sps_nearest_normal(forward, bezierUp);
+}
+
 // https://gamedev.stackexchange.com/questions/105230/points-evenly-spaced-along-a-bezier-curve
 // https://gamedev.stackexchange.com/questions/5373/moving-ships-between-two-planets-along-a-bezier-missing-some-equations-for-acce/5427#5427
 // https://www.geometrictools.com/Documentation/MovingAlongCurveSpecifiedSpeed.pdf
@@ -39,6 +54,8 @@ inline bool sps_walk_segment(
 	inout SpsCurveFrame frame,
 	float3 endPoint,
 	float3 endForward,
+	float3 plugForward,
+	float3 plugUp,
 	inout float remainingDistance,
 	bool collapsed,
 	float taperEndLength,
@@ -74,7 +91,7 @@ inline bool sps_walk_segment(
 			float t = float(i) / SPS_BEZIER_SAMPLES;
 			float3 currentPoint = sps_bezier(p0, p1, p2, p3, t);
 			float3 currentForward = sps_normalize(sps_bezierDerivative(p0, p1, p2, p3, t));
-			float3 currentUp = sps_nearest_normal(currentForward, endUp);
+			float3 currentUp = sps_dps_normal(plugForward, plugUp, currentForward, endUp);
 			float lastLength = totalLength;
 			totalLength += length(currentPoint - lastPoint);
 			if (collapsed && lastLength < taperEndLength && taperEndLength <= totalLength) {
@@ -105,7 +122,7 @@ inline bool sps_walk_segment(
 	// Carry the actual taper endpoint through every later segment of this hole.
 	if (taperEndT >= 0) taperEnd = sps_bezier(p0, p1, p2, p3, taperEndT);
 	sampleFrame.forward = sampleT == 1 ? endForward : sps_normalize(sps_bezierDerivative(p0, p1, p2, p3, sampleT));
-	sampleFrame.up = sps_nearest_normal(sampleFrame.forward, approximateUp);
+	sampleFrame.up = sps_dps_normal(plugForward, plugUp, sampleFrame.forward, approximateUp);
 	return sampleT == 1;
 }
 

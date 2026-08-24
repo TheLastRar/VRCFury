@@ -89,6 +89,9 @@ inline void sps_deform_walk_chain(
     SpsCurveFrame pathSample = frame;
     float3 taperEnd = frame.position;
 
+    float3 plugForward = frame.forward;
+    float3 plugUp = path.plugUp;
+    
     [fastopt]
     for (uint sampleIndex = 1; sampleIndex <= path.nodeCount; sampleIndex++) {
         bool measureToRing = inHole && sampleIndex <= lastRing;
@@ -99,6 +102,8 @@ inline void sps_deform_walk_chain(
             frame,
             sps_path_worlds[sampleIndex],
             sps_path_forwards[sampleIndex],
+            plugForward,
+            plugUp,
             remainingDistance,
             collapsed,
             remainingDistance + taper.distanceToEnd,
